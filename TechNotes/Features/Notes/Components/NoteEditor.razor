@@ -1,0 +1,207 @@
+﻿@page "/note-editor"
+@page "/note-editor/{NoteId:int}"
+
+
+@inject ISender Sender
+@inject NavigationManager navigationManager
+
+@if (isEditMode && Note is not null)
+{
+    <PageTitle>Editar nota</PageTitle>
+}
+else
+{
+    <PageTitle>Crear nota</PageTitle>
+}
+
+<div class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm ring-1 ring-slate-900/5">
+        <div class="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">Editor de notas</p>
+                <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+                    @(isEditMode ? "Editar nota" : "Crear nueva nota")
+                </h1>
+                @if (isEditMode && Note is not null)
+                {
+                    <p class="mt-2 text-sm text-slate-600">
+                        Estás editando <span class="font-medium text-slate-900">@Note.Title</span>.
+                    </p>
+                }
+                else
+                {
+                    <p class="mt-2 text-sm text-slate-600">
+                        Captura tu idea y prepárala para publicar con un formato claro y profesional.
+                    </p>
+                }
+            </div>
+
+            <a href="/notes"
+               class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50">
+                Volver a notas
+            </a>
+        </div>
+
+        @if (Note is not null)
+        {
+            <EditForm Model="Note" OnSubmit="HandleSubmit" FormName="NoteEditorForm" class="mt-8 space-y-6">
+                <div class="grid gap-6 md:grid-cols-2">
+                    <div class="md:col-span-2">
+                        <label for="title" class="mb-2 block text-sm font-medium text-slate-700">Título</label>
+                        <InputText id="title"
+                                   @bind-Value="Note.Title"
+                                   placeholder="Título"
+                                   class="block w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-200" />
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="content" class="mb-2 block text-sm font-medium text-slate-700">Contenido</label>
+                        <InputTextArea id="content"
+                                       @bind-Value="Note.Content"
+                                       placeholder="Contenido"
+                                       class="block min-h-[220px] w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-200"
+                                       rows="8" />
+                    </div>
+
+                    <div>
+                        <label for="publishedAt" class="mb-2 block text-sm font-medium text-slate-700">Fecha de publicación</label>
+                        <InputDate id="publishedAt"
+                                   @bind-Value="Note.PublishedAt"
+                                   class="block w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-200" />
+                    </div>
+
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <label class="flex items-center justify-between gap-3">
+                            <span class="text-sm font-medium text-slate-700">Publicado</span>
+                            <span class="relative inline-flex items-center">
+                                <InputCheckbox @bind-Value="Note.IsPublished" class="peer sr-only" />
+                                <span class="h-6 w-11 rounded-full bg-slate-300 transition peer-checked:bg-slate-900"></span>
+                                <span class="pointer-events-none absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-5"></span>
+                            </span>
+                        </label>
+                        <p class="mt-2 text-sm text-slate-500">Activa esta opción si la nota debe aparecer publicada.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="text-sm text-slate-500">
+                        @(isEditMode ? "Los cambios se aplicarán al guardar." : "La nota se guardará como borrador hasta que la publiques.")
+                    </div>
+
+                    <div class="flex flex-col gap-3 sm:flex-row">
+                        @if (isEditMode)
+                        {
+                            <form @onsubmit="DeleteNote" @formname="DeleteNoteForm" method="post" class="sm:order-first">
+                                <button type="submit"
+                                        class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100">
+                                    Eliminar nota
+                                </button>
+                                <AntiforgeryToken />
+                            </form>
+                        }
+
+                        <button type="submit"
+                                class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700">
+                            @(isEditMode ? "Guardar cambios" : "Crear nota")                            
+                        </button>
+                        
+                    </div>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>
+
+<span class="mt-4 block text-sm font-medium text-rose-600">
+    @errorMessage
+</span>
+
+
+@code {
+    private bool isEditMode => NoteId != null;
+    private string errorMessage = string.Empty;
+
+    [SupplyParameterFromForm]
+    private NoteModel? Note { get; set; } 
+
+    [Parameter]
+    public int? NoteId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (NoteId is not null)
+        {
+            var result = await Sender.Send(new GetNoteByIdQuery {Id = (int)NoteId});
+            if (result.IsSuccessful)
+            {
+                Note ??= result.Value.Adapt<NoteModel>(); // ??= para evitar sobrescribir el modelo si ya existe
+                Note.Id = (int)NoteId; // Asegura que el ID se mantenga en el modelo
+            }
+            else
+            {
+                SetErrorMessage($"Error al cargar la nota con ID {NoteId}: {result.ErrorMessage}");
+            }
+        }
+        else
+        {
+            Note ??= new(); // se usa para la inserción, se inicializa un nuevo modelo si no existe uno ya creado
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (isEditMode)
+        {
+            var command = Note.Adapt<UpdateNoteCommand>();
+            var result = await Sender.Send(command);
+            if (result.IsSuccessful)
+            {
+               Note = result.Value.Adapt<NoteModel>();
+               Console.WriteLine($"Nota Actualizada: {Note.Title} (ID: {Note.Id})");
+               navigationManager.NavigateTo("/notes"); // Redirigir a la lista de notas después de actualizar
+            }
+            else
+            {
+                SetErrorMessage($"Error al cargar la nota con ID {NoteId}: {result.ErrorMessage}");
+            }                     
+        }
+        else
+        {
+            var command = Note.Adapt<CreateNoteCommand>();
+            var result = await Sender.Send(command);
+            if (result.IsSuccessful)
+            {
+                Note = result.Value.Adapt<NoteModel>();
+                Console.WriteLine($"Nota creada: {Note.Title} (ID: {Note.Id})");
+            }
+            else
+            {
+                SetErrorMessage($"Error al cargar la nota con ID {NoteId}: {result.ErrorMessage}");
+            }            
+        }       
+    }
+
+
+    private async Task DeleteNote()
+    {
+        if (NoteId is null)
+            return;
+        var command = new DeleteNoteCommand { Id = (int)NoteId };
+        var result = await Sender.Send(command);
+        if (result.IsSuccessful)
+        {
+            Console.WriteLine($"Nota eliminada exitosamente: ID {NoteId}");
+            // Redirigir a la lista de notas después de eliminar
+            navigationManager.NavigateTo("/notes");
+        }
+        else
+        {
+            Console.WriteLine($"Error al eliminar la nota: ID {NoteId}");
+        }
+    }
+
+    private void SetErrorMessage(string? error)
+    {
+        errorMessage = error ?? string.Empty;
+    }
+}
