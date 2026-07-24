@@ -1,20 +1,41 @@
 
+using TechNotes.Application.Users;
+using TechNotes.Domain.User;
+
 namespace TechNotes.Application.Notes.GetNoteById;
 
 public class GetNoteByIdQueryHandler : IQueryHandler<GetNoteByIdQuery, NoteResponse?>
 {
     private readonly INoteRepository _noteRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IUserService _userService;
 
-    public GetNoteByIdQueryHandler(INoteRepository noteRepository)
+    public GetNoteByIdQueryHandler(INoteRepository noteRepository,
+                IUserRepository userRepository, IUserService userService)
     {
-        this._noteRepository = noteRepository;        
+        this._noteRepository = noteRepository;
+        this._userRepository = userRepository;
+        this._userService = userService;
     }
    
     public async Task<Result<NoteResponse?>> Handle(GetNoteByIdQuery request, CancellationToken cancellationToken)
     {
-        var result = await _noteRepository.GetNoteByIdAsync(request.Id);
-        if (result == null)
+        var note = await _noteRepository.GetNoteByIdAsync(request.Id);
+        if (note == null)
             return Result.Fail<NoteResponse?>("Nota no encontrada");
-        return result.Adapt<NoteResponse>();
+         var noteResponse = note.Adapt<NoteResponse>();
+            if (note.UserId != null)
+            {
+                var noteAuthor = await _userRepository.GetUserByIdAsync(note.UserId);
+                //noteResponse.UserName = noteAuthor?.UserName ?? "Desconocido"; 
+                noteResponse.UserName = " USERNAME Desconocido";
+                noteResponse.UserId = note.UserId;
+                noteResponse.CanEdit = await _userService.CurrentUserCanEditNoteAsync(note.Id);
+            }
+            else
+            {
+                noteResponse.UserName = "Desconocido...";
+            }
+            return noteResponse;
     }
 }

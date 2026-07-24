@@ -1,0 +1,14 @@
+@page "/logout"
+@using Microsoft.AspNetCore.Identity
+@using TechNotes.Infrastructure.Users
+@inject SignInManager<User> signInManager
+@inject NavigationManager navigationManager
+
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await signInManager.SignOutAsync();
+        navigationManager.NavigateTo("/notes");
+    }
+}

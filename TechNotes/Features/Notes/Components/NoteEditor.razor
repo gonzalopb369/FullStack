@@ -1,9 +1,13 @@
 ﻿@page "/note-editor"
 @page "/note-editor/{NoteId:int}"
+@using TechNotes.Infrastructure.Users
+
+@inject UserManager<User> userManager
 
 
 @inject ISender Sender
 @inject NavigationManager navigationManager
+@attribute [Authorize(Roles ="Admin, Writer")]
 
 @if (isEditMode && Note is not null)
 {
@@ -25,7 +29,7 @@ else
                 @if (isEditMode && Note is not null)
                 {
                     <p class="mt-2 text-sm text-slate-600">
-                        Estás editando <span class="font-medium text-slate-900">@Note.Title</span>.
+                        Estás editando: @Note.Title <span class="ml-2 inline-block"> - Author: @Note.UserName</span>.
                     </p>
                 }
                 else
@@ -44,7 +48,7 @@ else
 
         @if (Note is not null)
         {
-            <EditForm Model="Note" OnSubmit="HandleSubmit" FormName="NoteEditorForm" class="mt-8 space-y-6">
+            <EditForm Model="Note" OnSubmit="HandleSubmit" FormName="NoteEditorForm" Antiforgery="false" class="mt-8 space-y-6">
                 <div class="grid gap-6 md:grid-cols-2">
                     <div class="md:col-span-2">
                         <label for="title" class="mb-2 block text-sm font-medium text-slate-700">Título</label>
@@ -91,23 +95,32 @@ else
                     <div class="flex flex-col gap-3 sm:flex-row">
                         @if (isEditMode)
                         {
-                            <form @onsubmit="DeleteNote" @formname="DeleteNoteForm" method="post" class="sm:order-first">
+                            <button type="submit" form="delete-note-form"
+                                        class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100">
+                                    Eliminar nota
+                                </button>
+                            @* <form @onsubmit="DeleteNote" @formname="DeleteNoteForm" method="post" class="sm:order-first">
                                 <button type="submit"
                                         class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-100">
                                     Eliminar nota
                                 </button>
                                 <AntiforgeryToken />
-                            </form>
+                            </form> *@
                         }
 
                         <button type="submit"
                                 class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700">
                             @(isEditMode ? "Guardar cambios" : "Crear nota")                            
-                        </button>
-                        
+                        </button>                        
                     </div>
                 </div>
             </EditForm>
+            @if (isEditMode)
+                {
+                    <form id="delete-note-form" @onsubmit="DeleteNote" @formname="DeleteNoteForm" method="post" class="hidden">
+                        <AntiforgeryToken />
+                    </form>
+                }
         }
     </div>
 </div>
@@ -126,6 +139,9 @@ else
 
     [Parameter]
     public int? NoteId { get; set; }
+
+    [CascadingParameter]
+    private HttpContext httpContext { get; set; } = default!;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -168,11 +184,13 @@ else
         else
         {
             var command = Note.Adapt<CreateNoteCommand>();
+            //command.UserId = userManager.GetUserId(httpContext.User); // Asignar el UserId del usuario autenticado
             var result = await Sender.Send(command);
             if (result.IsSuccessful)
             {
                 Note = result.Value.Adapt<NoteModel>();
                 Console.WriteLine($"Nota creada: {Note.Title} (ID: {Note.Id})");
+                navigationManager.NavigateTo("/notes");
             }
             else
             {

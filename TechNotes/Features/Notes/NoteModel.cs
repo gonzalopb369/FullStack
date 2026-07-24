@@ -10,4 +10,5 @@ public class NoteModel
     
     public DateTime? PublishedAt { get; set; }
     public bool IsPublished { get; set; } = false;
+    public string? UserName { get; set; }
 }

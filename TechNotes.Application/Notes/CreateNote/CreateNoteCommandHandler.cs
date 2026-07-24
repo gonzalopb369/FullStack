@@ -1,17 +1,43 @@
+using TechNotes.Application.Exceptions;
+using TechNotes.Application.Users;
+
 namespace TechNotes.Application.Notes.CreateNote;
 
 public class CreateNoteCommandHandler : ICommandHandler<CreateNoteCommand, NoteResponse>
 {
     private readonly INoteRepository _noteRepository;
+    private readonly IUserService _userService;
 
-    public CreateNoteCommandHandler(INoteRepository noteRepository)
+    public CreateNoteCommandHandler(INoteRepository noteRepository, IUserService userService)
     {
         this._noteRepository = noteRepository;
+        this._userService = userService;
     }
     public async Task<Result<NoteResponse>> Handle(CreateNoteCommand request, CancellationToken cancellationToken)
-    {        
-        var newNote = request.Adapt<Note>();
-        var note = await _noteRepository.CreateNoteAsync(newNote);
-        return note.Adapt<NoteResponse>();
+    {
+        try
+        {
+            var newNote = request.Adapt<Note>();
+            var userId = await _userService.GetCurrentUserIdAsync();
+            if (userId is null)
+            {
+                return FailNoteCreate();
+            }
+            var isCurrentUserCanCreate = await _userService.CurrentUserCanCreateNoteAsync();
+            if (isCurrentUserCanCreate == false)
+                return FailNoteCreate();
+            newNote.UserId = userId;
+            var note = await _noteRepository.CreateNoteAsync(newNote);
+            return note.Adapt<NoteResponse>();
+        }
+        catch (UserNotAuthorizedException)
+        {
+         return FailNoteCreate();   
+        }        
+    }
+
+    private static Result<NoteResponse> FailNoteCreate()
+    {
+        return Result.Fail<NoteResponse>("El usuario No está autorizado para crear una nota.");
     }
 }

@@ -18,6 +18,16 @@
 @using TechNotes.Application.Notes.UpdateNote
 @using TechNotes.Application.Notes.DeleteNote
 @using TechNotes.Features.Notes.Services
-@using MediatR
+@using TechNotes.Application.Users.RegisterUser
+@using TechNotes.Application.Users.LoginUser;
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using TechNotes.Infrastructure.Authentication
+@using TechNotes.Application.Users.AddRoleToUser
+@using TechNotes.Application.Users.GetUserRoles
+@using TechNotes.Application.Users.RemoveRoleFromUser
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using TechNotes.Application.Abstractions.RequestHandling
 @using Mapster
 

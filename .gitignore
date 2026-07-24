@@ -1,0 +1,17 @@
+# Ignorar binarios y objetos compilados
+bin/
+obj/
+
+# Ignorar paquetes NuGet descargados
+*.nupkg
+*.snupkg
+packages/
+
+# Ignorar archivos de usuario de VS/VSCode
+*.user
+*.suo
+*.vscode/
+
+# Ignorar logs y temporales
+*.log
+*.tmp
